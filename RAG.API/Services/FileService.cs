@@ -42,18 +42,21 @@ namespace RAG.API.Services
         private readonly BlobContainerClient _containerClient;
         private readonly ILogger<FileService> _logger;
         private readonly ICurrentUserService _currentUserService;
+
+        private readonly IAzureSearchService _azureSearchService;
         private readonly AppDbContext _dbContext;
 
         public FileService(
             BlobContainerClient containerClient,
             ILogger<FileService> logger,
-            ICurrentUserService currentUserService,
+            ICurrentUserService currentUserService, IAzureSearchService azureSearchService,
             AppDbContext dbContext)
         {
             _containerClient = containerClient;
             _logger = logger;
             _currentUserService = currentUserService;
             _dbContext = dbContext;
+            _azureSearchService = azureSearchService;
         }
         public async Task<AuthResponse> Upload(IFormFile? file, CancellationToken cancellationToken = default)
         {
@@ -180,6 +183,9 @@ namespace RAG.API.Services
                     _logger.LogWarning("Blob {BlobName} was not found in Azure (already deleted).", blobName);
                     return new AuthResponse(false, Data: new { message = "Failed to delete file. Please try again." });
                 }
+
+                //Deleting file chunks from Azure AI Search
+                await _azureSearchService.DeleteChunksByDocumentIdAsync(documentId, document.ChunkCount, cancellationToken);
 
                 return new AuthResponse(true, Data: new { message = "Document deleted successfully." });
             }

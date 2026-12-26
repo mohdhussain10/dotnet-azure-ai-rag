@@ -6,7 +6,7 @@ namespace RAG.API.Validator
     {
         private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
-            ".pdf", ".docx", ".txt", ".md", ".csv"
+            ".pdf", ".txt", ".md", ".csv"
         };
 
         private const long MaxFileSizeBytes = 25 * 1024 * 1024;
