@@ -1,19 +1,24 @@
 #docker-compose file helps to start everything with one command, it have access to docker file and can create image. We can provide environment settings here and everything at one place
-version: '3.8'
 
 services:
   rabbitmq:
     image: rabbitmq:3-management
     container_name: rabbitmq
+    hostname: rabbitmq
     ports:
       - "5672:5672"
-      - "15672:1567"
+      - "15672:15672"
     environment:
       - RABBITMQ_DEFAULT_USER=guest
       - RABBITMQ_DEFAULT_PASS=guest
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq # this will help to restore messages even if we down docker container and started again
     restart: always
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   rag-api:
     container_name: rag-application-api
@@ -51,4 +56,16 @@ services:
       - AzureAISearch__ApiKey=${AZURE_SEARCH_KEY}
       - AzureAISearch__IndexName=${rag-documents-index}
 
+      # RabbitMQ
+      - RabbitMQ__HostName=rabbitmq
+      - RabbitMQ__Port=5672
+      - RabbitMQ__UserName=guest
+      - RabbitMQ__Password=guest
+
     restart: on-failure
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  rabbitmq_data:
