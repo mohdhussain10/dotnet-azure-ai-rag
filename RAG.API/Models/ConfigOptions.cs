@@ -19,10 +19,6 @@ namespace RAG.API.Models
         public string BlobStorageConnectionString { get; init; } = string.Empty;
 
         public string BlobContainer { get; init; } = string.Empty;
-
-        public string OpenAIEndpoint { get; init; } = string.Empty;
-
-        public string OpenAIKey { get; init; } = string.Empty;
     }
 
     public record GeminiOptions

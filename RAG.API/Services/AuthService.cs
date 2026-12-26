@@ -1,10 +1,8 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 using RAG.API.DTOs;
 using RAG.API.Models;
 using RAG.Domain.Entities;
 using RAG.Infrastructure.Data;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace RAG.API.Services
 {
