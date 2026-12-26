@@ -29,9 +29,10 @@ namespace RAG.API.Services
         /// Removes all chunks of a deleted document from the search index.
         /// </summary>
         /// <param name="documentId"></param>
+        /// <param name="chunkCount"></param>
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
-        Task DeleteChunksByDocumentIdAsync(Guid documentId, CancellationToken cancellationToken = default);
+        Task DeleteChunksByDocumentIdAsync(Guid documentId, int chunkCount, CancellationToken cancellationToken = default);
 
 
         /// <summary>
@@ -60,9 +61,9 @@ namespace RAG.API.Services
             _logger = logger;
 
 
-            var endpointStr = config["AzureAISearch:Endpoint"] ?? config["AzureSearch:Endpoint"];
-            var apiKey = config["AzureAISearch:ApiKey"] ?? config["AzureSearch:ApiKey"];
-            _indexName = config["AzureAISearch:IndexName"] ?? config["AzureSearch:IndexName"] ?? "rag-documents-index";
+            var endpointStr = config["AzureAISearch:Endpoint"];
+            var apiKey = config["AzureAISearch:ApiKey"];
+            _indexName = config["AzureAISearch:IndexName"] ?? "rag-documents-index";
 
             if (string.IsNullOrWhiteSpace(endpointStr) || string.IsNullOrWhiteSpace(apiKey))
             {
@@ -171,28 +172,28 @@ namespace RAG.API.Services
         /// Removes all chunks of a deleted document from the search index.
         /// </summary>
         /// <param name="documentId"></param>
+        /// <param name="chunkCount"></param>
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
-        public async Task DeleteChunksByDocumentIdAsync(Guid documentId, CancellationToken cancellationToken = default)
+        public async Task DeleteChunksByDocumentIdAsync(Guid documentId, int chunkCount, CancellationToken cancellationToken = default)
         {
             try
             {
-                var options = new SearchOptions
+                if(chunkCount <= 0)
                 {
-                    Filter = $"documentId eq '{documentId}'",
-                    Select = { "id" }
-                };
-                var searchResponse = await _searchClient.SearchAsync<SearchDocument>("*", options, cancellationToken);
-                var keysToDelete = new List<string>();
-                await foreach (var doc in searchResponse.Value.GetResultsAsync())
-                {
-                    keysToDelete.Add(doc.Document["id"].ToString()!);
+                    _logger.LogInformation("No chunks to delete for document {DocumentId}.", documentId);
+                    return;
                 }
-                if (keysToDelete.Count > 0)
+                const int batchSize = 1000;
+
+                var keysToDelete = Enumerable.Range(0, chunkCount).Select(i => $"{documentId}_{i}");
+
+                foreach (var batch in keysToDelete.Chunk(batchSize))
                 {
-                    await _searchClient.DeleteDocumentsAsync("id", keysToDelete, cancellationToken: cancellationToken);
-                    _logger.LogInformation("Deleted {Count} chunks from search index for document {DocumentId}.", keysToDelete.Count, documentId);
+                    await _searchClient.DeleteDocumentsAsync("Id", batch, cancellationToken: cancellationToken);
                 }
+
+                _logger.LogInformation("Deleted {Count} chunks from search index for document {DocumentId}.", chunkCount, documentId);
             }
             catch (Exception ex)
             {
